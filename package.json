@@ -4,11 +4,11 @@
   "description": "serverless contact form",
   "main": "handler.js",
   "scripts": {
-    "test": "serverless invoke local --function sendForm  --path event.json"
+    "test": "node --test"
   },
   "author": "James Kirkby <james@breaksagency.com>",
   "license": "ISC",
-  "devDependencies": {
-    "aws-sdk": "^2.7.3"
+  "dependencies": {
+    "@aws-sdk/client-ses": "^3.1000.0"
   }
 }

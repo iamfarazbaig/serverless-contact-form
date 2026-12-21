@@ -1,11 +1,10 @@
 'use strict';
 
-const AWS = require('aws-sdk');
+const { SESClient, SendEmailCommand } = require('@aws-sdk/client-ses');
 const querystring = require('querystring');
 const URL = require('url').URL;
 
-if (!AWS.config.region) AWS.config.update({ region: 'eu-west-1' });
-const ses = new AWS.SES();
+const ses = new SESClient({ region: process.env.AWS_REGION || 'eu-west-1' });
 
 function allowedRedirect(value) {
   if (typeof value !== 'string' || /[\r\n]/.test(value)) return null;
@@ -19,7 +18,8 @@ function allowedRedirect(value) {
   }
 }
 
-module.exports.processFormData = (event, context, callback) => {
+function createHandler(sendEmail) {
+return (event, context, callback) => {
   const respond = (statusCode, body) => callback(null, { statusCode, body });
   if (!event || typeof event.body !== 'string' || Buffer.byteLength(event.body, 'utf8') > 32768) {
     return respond(400, 'Invalid form data');
@@ -41,7 +41,7 @@ module.exports.processFormData = (event, context, callback) => {
     if (!redirect) return respond(400, 'Invalid redirect URL');
   }
 
-  ses.sendEmail({
+  sendEmail({
     Destination: { ToAddresses: ['YOUR NAME <your_email@domain.com>'] },
     Message: {
       Body: { Text: { Data: 'Website message from ' + name + ' <' + email + '>\n\n' + message, Charset: 'UTF-8' } },
@@ -49,9 +49,11 @@ module.exports.processFormData = (event, context, callback) => {
     },
     Source: "Contact Form <your_email@domain.com>",
     ReplyToAddresses: [email]
-  }, (err) => {
-    if (err) return respond(502, 'Message could not be sent');
+  }).then(() => {
     if (redirect) return callback(null, { statusCode: 302, headers: { Location: redirect }, body: '' });
     return respond(200, 'success');
-  });
+  }).catch(() => respond(502, 'Message could not be sent'));
 };
+}
+module.exports.createHandler = createHandler;
+module.exports.processFormData = createHandler(params => ses.send(new SendEmailCommand(params)));
